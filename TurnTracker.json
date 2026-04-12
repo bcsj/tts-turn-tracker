@@ -1,0 +1,65 @@
+{
+  "SaveName": "",
+  "Date": "",
+  "VersionNumber": "",
+  "GameMode": "",
+  "GameType": "",
+  "GameComplexity": "",
+  "Tags": [],
+  "Gravity": 0.5,
+  "PlayArea": 0.5,
+  "Table": "",
+  "Sky": "",
+  "Note": "",
+  "TabStates": {},
+  "LuaScript": "",
+  "LuaScriptState": "",
+  "XmlUI": "",
+  "ObjectStates": [
+    {
+      "GUID": "f69008",
+      "Name": "reversi_chip",
+      "Transform": {
+        "posX": -2.413557,
+        "posY": 1.09583533,
+        "posZ": -0.24748902,
+        "rotX": -3.40819934E-05,
+        "rotY": 180.034073,
+        "rotZ": 1.07376354E-05,
+        "scaleX": 1.0,
+        "scaleY": 1.0,
+        "scaleZ": 1.0
+      },
+      "Nickname": "TurnTracker",
+      "Description": "",
+      "GMNotes": "",
+      "AltLookAngle": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "ColorDiffuse": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0
+      },
+      "LayoutGroupSortIndex": 0,
+      "Value": 0,
+      "Locked": false,
+      "Grid": true,
+      "Snap": true,
+      "IgnoreFoW": false,
+      "MeasureMovement": false,
+      "DragSelectable": true,
+      "Autoraise": true,
+      "Sticky": true,
+      "Tooltip": true,
+      "GridProjection": false,
+      "HideWhenFaceDown": false,
+      "Hands": false,
+      "LuaScript": "-- Bundled by luabundle {\"rootModuleName\":\"TurnTracker.f69008.lua\",\"version\":\"1.6.0\"}\nlocal __bundle_require, __bundle_loaded, __bundle_register, __bundle_modules = (function(superRequire)\n\tlocal loadingPlaceholder = {[{}] = true}\n\n\tlocal register\n\tlocal modules = {}\n\n\tlocal require\n\tlocal loaded = {}\n\n\tregister = function(name, body)\n\t\tif not modules[name] then\n\t\t\tmodules[name] = body\n\t\tend\n\tend\n\n\trequire = function(name)\n\t\tlocal loadedModule = loaded[name]\n\n\t\tif loadedModule then\n\t\t\tif loadedModule == loadingPlaceholder then\n\t\t\t\treturn nil\n\t\t\tend\n\t\telse\n\t\t\tif not modules[name] then\n\t\t\t\tif not superRequire then\n\t\t\t\t\tlocal identifier = type(name) == 'string' and '\\\"' .. name .. '\\\"' or tostring(name)\n\t\t\t\t\terror('Tried to require ' .. identifier .. ', but no such module has been registered')\n\t\t\t\telse\n\t\t\t\t\treturn superRequire(name)\n\t\t\t\tend\n\t\t\tend\n\n\t\t\tloaded[name] = loadingPlaceholder\n\t\t\tloadedModule = modules[name](require, loaded, register, modules)\n\t\t\tloaded[name] = loadedModule\n\t\tend\n\n\t\treturn loadedModule\n\tend\n\n\treturn require, loaded, register, modules\nend)(nil)\n__bundle_register(\"TurnTracker.f69008.lua\", function(require, _LOADED, __bundle_register, __bundle_modules)\nrequire(\"tts-turn-tracker/src/main\")\nend)\n__bundle_register(\"tts-turn-tracker/src/main\", function(require, _LOADED, __bundle_register, __bundle_modules)\nrequire(\"tts-turn-tracker/src/debug\")\nrequire(\"tts-turn-tracker/src/menu\")\n\n-- Debugging\nDEBUGGING = false\n\n-- Config\nRESET_DELAY = 0.9 -- seconds\nBROADCAST_MSG = \"All players done, resetting for next turn!\"\n\nfunction onLoad()\n\n    -- Fix values\n    NAME = self.getName()\n    ORIGIN_ROTATION = self.getRotation()\n    COLOR = \"White\"\n\n    -- Internal state tracker\n    STATE = true -- playing\n    \n    -- Syncing\n    ALL_TRACKERS = {}\n    CLONES = {}\n    INITIALIZED = false\n\n    -- Set color, build menu\n    self.setColorTint(COLOR)\n    buildContextMenu(INITIALIZED)\n    \nend\n\nfunction initialize()\n    if INITIALIZED then return end\n    dblog(\"func:initialize()\")\n    INITIALIZED = true\n    for obj in getObjects() do\n        if obj.getName() == NAME then\n            obj.call(\"initialize\")\n            table.insert(ALL_TRACKERS, obj)\n        end\n    end\n\n    for obj in ALL_TRACKERS do\n        if self.getColorTint() == obj.getColorTint() then\n            table.insert(CLONES, obj)\n        end\n    end\n    \n    self.setRotationSmooth(ORIGIN_ROTATION)\n    buildContextMenu(INITIALIZED)\nend\n\nfunction reset()\n    if not INITIALIZED then return end \n    dblog(\"func:reset()\")\n    INITIALIZED = false\n    for _, obj in ipairs(ALL_TRACKERS) do\n        if obj.getName() == \"TurnTracker\" then\n            obj.call(\"reset\")\n        end\n    end\n    self.setRotationSmooth(ORIGIN_ROTATION)\n    buildContextMenu(INITIALIZED)\nend\n\n\n-- Called when flipped with 'f' key\nfunction onObjectRotate(obj, spin, flip, color, old_spin, old_flip)\n    if not INITIALIZED then return end\n    if self != obj then return end \n    dblog(\"Callback:onObjectRotate()\")\n\n    if flip == 180 then\n        STATE = false -- ready\n        updateClones(flip)\n\n        -- Check if all are flipped\n        local sumState = checkAllTrackers()\n        if sumState != true then\n            -- broadcast round over\n            broadcastToAll(BROADCAST_MSG, color)\n\n            -- reset trackers after small delay\n            Wait.time(function()\n                resetAllTrackers()\n            end, RESET_DELAY, 1)\n        end\n    else\n        STATE = true --ready\n        updateClones(flip)\n    end\nend\n\nfunction updateClones(flip)\n    dblog(\"func: updateClones()\")\n    for obj in CLONES do\n        obj.setVar(\"STATE\", STATE)\n        obj.setRotationSmooth({\n            x = 0,\n            y = 180,\n            z = flip\n        })\n    end\nend\n\n-- Return false if all trackers are face-down\n-- Return true if any tracker is face-up\nfunction checkAllTrackers()\n    if ALL_TRACKERS == nil then return end\n    dblog(\"func:checkAllTrackers()\")\n\n    local sumState = STATE\n    for i, obj in ipairs(ALL_TRACKERS) do\n        local state = obj.getVar(\"STATE\");\n        sumState = sumState or state\n    end\n    dblog(\"return : \" .. tostring(sumState))\n    return sumState\nend\n\n-- \nfunction resetAllTrackers()\n    if ALL_TRACKERS == nil then return end\n    dblog(\"func:resetAllTrackers()\")\n    \n    for i, obj in ipairs(ALL_TRACKERS) do\n        obj.setRotationSmooth(ORIGIN_ROTATION)\n        obj.setVar(\"STATE\", true)\n    end\nend\n\nend)\n__bundle_register(\"tts-turn-tracker/src/menu\", function(require, _LOADED, __bundle_register, __bundle_modules)\nfunction buildContextMenu(initialized)\n    dblog(\"func:buildContextMenu()\")\n    self.clearContextMenu()\n\n    if not initialized then\n        self.addContextMenuItem(\"Initialize & Sync\", initialize)\n    else\n        self.addContextMenuItem(\"Reset\", reset)\n    end\n    self.addContextMenuItem(\"Assign player color\", setColor)\nend    \n\nfunction setColor(color)\n    COLOR = color\n    self.setColorTint(COLOR)\nend\n\n\nend)\n__bundle_register(\"tts-turn-tracker/src/debug\", function(require, _LOADED, __bundle_register, __bundle_modules)\n\nfunction dblog(msg)\n    GUID = self.getGUID()\n    if DEBUGGING != nil and DEBUGGING then\n        log(GUID .. \" | \" .. tostring(msg))\n    end\nend\n\nend)\nreturn __bundle_require(\"TurnTracker.f69008.lua\")",
+      "LuaScriptState": "",
+      "XmlUI": ""
+    }
+  ]
+}

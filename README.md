@@ -2,6 +2,10 @@
 
 A Tabletop Simulator Lua script that tracks turn readiness across multiple players using physical token flips.
 
+## Object
+
+If you just want the TurnTracker, you can download the `TurnTracker.json` and place it in your `Saves/Saved Objects` TTS folder. Then load it in using the standard Object system in TTS.
+
 ## How it works
 
 Each player has one (or more) tracker token on the table. When a player finishes their turn, they flip their token face-down (the `F` key in TTS). Once every player's token is face-down, the mod broadcasts a message and automatically resets all tokens face-up, ready for the next round.
