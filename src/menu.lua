@@ -7,7 +7,7 @@ function buildContextMenu(initialized)
     self.clearContextMenu()
 
     if not initialized then
-        self.addContextMenuItem("Initialize & Sync", initialize)
+        self.addContextMenuItem("Initialize & Sync", sync)
     else
         self.addContextMenuItem("Reset", reset)
     end
@@ -17,7 +17,5 @@ end
 -- TTS color strings ("Red", "Blue", etc.) double as both the color tint
 -- and the player seat identifier used in onObjectRotate's `color` param.
 function setColor(color)
-    COLOR = color
-    self.setColorTint(COLOR)
+    self.setColorTint(color)
 end
-
